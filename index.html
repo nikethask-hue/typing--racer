@@ -1,0 +1,711 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TypeRacer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400;1,700&family=Syne:wght@400..800&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #0a0a0f;
+  --accent: #c8f55a;
+  --text: #ffffff;
+  --text-muted: #555555;
+  --card-bg: #111118;
+  --border: #1e1e2a;
+  --error: #ff6b6b;
+  --error-bg: rgba(255,107,107,0.15);
+  --info: #6bc5ff;
+  --font-mono: 'Space Mono', monospace;
+  --font-ui: 'Syne', sans-serif;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; padding: 0; background-color: var(--bg); color: var(--text); 
+  font-family: var(--font-ui); overflow-x: hidden; min-height: 100vh;
+}
+#starsCanvas {
+  position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; 
+  z-index: -1; pointer-events: none;
+}
+.container {
+  max-width: 900px; margin: 0 auto; padding: 2rem; position: relative; z-index: 1;
+}
+header {
+  display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem;
+}
+.logo {
+  font-size: 3rem; font-weight: 800; letter-spacing: -2px;
+}
+.logo span:first-child { color: var(--text); }
+.logo .hl { color: var(--accent); }
+.tabs {
+  display: flex; gap: 0.5rem;
+}
+.tab {
+  background: var(--bg); color: var(--text-muted); border: 1px solid var(--border);
+  padding: 0.5rem 1.5rem; border-radius: 12px; font-family: var(--font-ui); 
+  font-weight: 600; cursor: pointer; transition: 0.2s;
+}
+.tab:hover { border-color: #333; color: #aaa; }
+.tab.active {
+  background: var(--accent); color: var(--bg); border-color: var(--accent);
+}
+
+.panel { display: none; margin-top: 1rem; }
+.panel.active { display: block; animation: fadeIn 0.3s; }
+@keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+.card {
+  background: var(--card-bg); border: 1px solid var(--border); 
+  border-radius: 16px; padding: 1.5rem; margin-bottom: 1.5rem;
+}
+input[type="text"], input[type="password"], input[type="number"] {
+  background: var(--bg); color: var(--text); border: 1px solid var(--border); 
+  border-radius: 12px; padding: 0.8rem 1rem; font-family: var(--font-mono); 
+  font-size: 1rem; outline: none; transition: 0.2s;
+}
+input:focus { border-color: var(--accent); }
+
+button {
+  background: var(--accent); color: var(--bg); border: none; border-radius: 10px; 
+  padding: 0.8rem 1.5rem; font-family: var(--font-ui); font-weight: 700; 
+  font-size: 1rem; cursor: pointer; transition: 0.2s transform;
+}
+button:hover { transform: scale(1.02); }
+button:disabled { opacity: 0.5; transform: none; cursor: not-allowed; }
+button.btn-secondary { background: var(--card-bg); color: var(--text); border: 1px solid var(--border); }
+button.btn-secondary:hover { border-color: var(--error); color: var(--error); }
+
+.setup-card { display: flex; flex-direction: column; gap: 1rem; }
+.setup-card input[type="password"] { font-family: var(--font-mono); }
+.setup-row { display: flex; gap: 1rem; align-items: center; }
+.setup-row label { font-weight: 600; color: var(--text-muted); }
+.setup-row input[type="number"] { width: 80px; }
+
+#player-setup-inputs { display: flex; flex-direction: column; gap: 0.5rem; margin-bottom: 1rem; }
+
+.stats-grid {
+  display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; margin-bottom: 1.5rem;
+  border-radius: 16px; transition: box-shadow 0.3s, border-color 0.3s;
+}
+.stat-card {
+  background: var(--card-bg); border: 1px solid var(--border); 
+  border-radius: 12px; padding: 1rem; text-align: center;
+}
+.stat-label {
+  font-family: var(--font-mono); font-size: 0.75rem; color: var(--text-muted); 
+  margin-bottom: 0.5rem; letter-spacing: 1px; text-transform: uppercase;
+}
+.stat-value {
+  font-family: var(--font-mono); font-size: 2rem; color: var(--text); font-weight: 700;
+}
+.stat-value.highlight { color: var(--accent); }
+.stat-value .unit { font-size: 1rem; color: var(--text-muted); margin-left: 2px; }
+
+.sentence-box {
+  background: var(--card-bg); border: 1px solid var(--border); border-radius: 16px; 
+  padding: 2rem; font-family: var(--font-mono); font-size: 22px; font-weight: 600; 
+  line-height: 1.7; margin-bottom: 1.5rem; transition: border-color 0.3s;
+}
+.sentence-box span { display: inline-block; transition: color 0.05s ease; border-bottom: 2px solid transparent; }
+.sentence-box span.pending { color: #444; }
+.sentence-box span.current { color: white; border-bottom: 2px solid var(--accent); animation: pulseCursor 1s infinite alternate; }
+.sentence-box span.correct { color: var(--accent); }
+.sentence-box span.wrong { color: var(--error); background: var(--error-bg); border-radius: 4px; padding: 0 1px; margin: 0 -1px;}
+
+@keyframes pulseCursor { from { opacity: 1; } to { opacity: 0.4; } }
+@keyframes flashBorder {
+  0% { box-shadow: 0 0 0 rgba(200,245,90,0); border-color: var(--border); }
+  50% { box-shadow: 0 0 20px var(--accent); border-color: var(--accent); }
+  100% { box-shadow: 0 0 0 rgba(200,245,90,0); border-color: var(--border); }
+}
+.stats-grid.flash .stat-card { animation: flashBorder 0.6s ease-out; }
+
+.player-row { margin-bottom: 1.2rem; }
+.player-info { display: flex; justify-content: space-between; font-family: var(--font-mono); font-size: 0.85rem; margin-bottom: 0.4rem; font-weight: 700; }
+.progress-bar { height: 8px; background: var(--bg); border-radius: 4px; overflow: hidden; border: 1px solid var(--border); margin-bottom: 0.4rem; }
+.progress-fill { height: 100%; width: 0%; transition: width 0.3s ease; }
+.player-input { width: 100%; font-size: 1.1rem; padding: 1rem; }
+
+.controls { display: flex; gap: 1rem; margin-top: 2rem; }
+.controls button { flex: 1; font-size: 1.1rem; padding: 1rem; }
+
+/* Table Styles */
+table { width: 100%; border-collapse: separate; border-spacing: 0; background: var(--card-bg); border-radius: 12px; overflow: hidden; border: 1px solid var(--border); }
+th { background: rgba(255,255,255,0.02); padding: 1.2rem; font-family: var(--font-ui); color: var(--text-muted); text-transform: uppercase; font-size: 0.8rem; letter-spacing: 1px; border-bottom: 1px solid var(--border); text-align: left; }
+td { padding: 1rem 1.2rem; border-bottom: 1px solid var(--border); font-family: var(--font-mono); font-size: 0.95rem; }
+tr:nth-child(even) td { background: rgba(255,255,255,0.015); }
+tr:last-child td { border-bottom: none; }
+tr:nth-child(1) td:first-child { border-left: 3px solid var(--accent); }
+
+#winner-banner, #countdown-banner {
+  position: fixed; inset: 0; display: flex; justify-content: center; align-items: center;
+  background: rgba(10,10,15,0.85); z-index: 100; opacity: 0; pointer-events: none; transition: 0.3s opacity;
+}
+#winner-banner.show, #countdown-banner.show { opacity: 1; pointer-events: auto; }
+#winner-banner h1, #countdown-banner h1 {
+  font-size: 6rem; text-shadow: 0 4px 30px rgba(200,245,90,0.3); transform: scale(0.5); 
+  transition: 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275); margin: 0; font-family: var(--font-ui);
+}
+#winner-banner.show h1, #countdown-banner.show h1 { transform: scale(1); }
+
+.lb-actions { margin-top: 1.5rem; text-align: right; }
+
+.save-score-card { background: var(--card-bg); padding: 1.5rem; border-radius: 12px; border: 1px solid var(--accent); margin-top: 1.5rem; }
+.save-score-card h3 { margin-top: 0; color: var(--accent); }
+.score-row { display: flex; gap: 1rem; align-items: center; margin-bottom: 0.5rem; }
+</style>
+</head>
+<body>
+
+<canvas id="starsCanvas"></canvas>
+
+<div class="container">
+  <header>
+    <div class="logo"><span>type</span><span class="hl">racer</span></div>
+    <div class="tabs">
+      <button class="tab active" data-tab="race">Race</button>
+      <button class="tab" data-tab="leaderboard">Leaderboard</button>
+    </div>
+  </header>
+
+  <div id="panel-race" class="panel active">
+    
+    <div class="card setup-card" id="setup-view">
+      <h3>Race Setup</h3>
+      <input type="password" id="apiKey" placeholder="Anthropic API Key (Required for dynamic AI generation)">
+      <div class="setup-row" style="margin-bottom: 0.5rem;">
+         <label>Players:</label>
+         <input type="number" id="playerCount" value="1" min="1" max="4">
+      </div>
+      <div class="setup-row">
+         <label>Difficulty:</label>
+         <select id="difficulty" style="background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 0.5rem; font-family: var(--font-mono); outline: none;">
+            <option value="easy">Easy (Shorter, simpler words)</option>
+            <option value="medium" selected>Medium (Standard)</option>
+            <option value="hard">Hard (Longer, trickier words)</option>
+         </select>
+      </div>
+      <div id="player-setup-inputs"></div>
+      <button id="btn-start-setup">Start Race Engine</button>
+    </div>
+
+    <div id="game-ui" style="display: none;">
+      <div class="stats-grid" id="stats-panel">
+         <div class="stat-card">
+            <div class="stat-label">P1 WPM</div>
+            <div class="stat-value highlight" id="stat-wpm">0</div>
+         </div>
+         <div class="stat-card">
+            <div class="stat-label">P1 ACCURACY</div>
+            <div class="stat-value" id="stat-acc">100<span class="unit">%</span></div>
+         </div>
+         <div class="stat-card">
+            <div class="stat-label">TIME</div>
+            <div class="stat-value" id="stat-time">0.0<span class="unit">s</span></div>
+         </div>
+         <div class="stat-card">
+            <div class="stat-label">BEST <span style="color:#ffd700;">👑</span></div>
+            <div class="stat-value highlight" id="stat-best">0</div>
+         </div>
+      </div>
+
+      <div class="sentence-box" id="sentence-box"></div>
+
+      <div id="inputs-container"></div>
+      <div id="results-container"></div>
+
+      <div class="controls">
+         <button id="btn-new-race">New Race</button>
+         <button id="btn-restart" class="btn-secondary">Restart (Same Text)</button>
+      </div>
+    </div>
+
+  </div>
+
+  <div id="panel-leaderboard" class="panel">
+     <table id="lb-table">
+        <thead>
+           <tr><th>Rank</th><th>Player Name</th><th>WPM</th><th>Accuracy %</th><th>Date</th></tr>
+        </thead>
+        <tbody id="lb-table-body"></tbody>
+     </table>
+     <div class="lb-actions">
+        <button id="btn-clear-lb" class="btn-secondary">Clear Leaderboard</button>
+     </div>
+  </div>
+
+</div>
+
+<div id="winner-banner"><h1 id="winner-name">Player wins!</h1></div>
+<div id="countdown-banner"><h1 id="countdown-text"></h1></div>
+
+<script>
+// --- Canvas Background ---
+const canvas = document.getElementById('starsCanvas');
+const ctx = canvas.getContext('2d');
+let particles = [];
+function resize() { canvas.width = window.innerWidth; canvas.height = window.innerHeight; }
+window.addEventListener('resize', resize); resize();
+for(let i=0; i<150; i++){
+  particles.push({
+    x: Math.random() * canvas.width, y: Math.random() * canvas.height,
+    r: Math.random() * 1.5, vy: (Math.random() - 0.5) * 0.5, vx: (Math.random() - 0.5) * 0.5
+  });
+}
+function draw() {
+  ctx.clearRect(0,0, canvas.width, canvas.height);
+  ctx.fillStyle = 'rgba(255,255,255,0.7)';
+  particles.forEach(p => {
+    p.x += p.vx; p.y += p.vy;
+    if(p.x < 0) p.x = canvas.width; if(p.x > canvas.width) p.x = 0;
+    if(p.y < 0) p.y = canvas.height; if(p.y > canvas.height) p.y = 0;
+    ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI*2); ctx.fill();
+  });
+  requestAnimationFrame(draw);
+}
+draw();
+
+// --- Game Logic ---
+const PLAYER_COLORS = ['#c8f55a', '#6bc5ff', '#ffaa44', '#ff6bbb'];
+const fallbackSentences = [
+    "The quantum engines hummed smoothly as the ship navigated through the dense asteroid field.",
+    "A bright flash of neon light cut through the dark abyss of open space, signaling a challenger.",
+    "Hovering above the glowing metropolis, the cybernetic racer prepared for the ultimate time trial.",
+    "Antigravity boots allowed her to leap across the glowing platforms with unprecedented agility."
+];
+
+let currentSentence = "";
+let gameState = 'SETUP'; // SETUP, READY, RACING, ENDED
+let players = [];
+let timerInterval = null;
+let wpmInterval = null;
+let startTime = null;
+
+// Tab Routing
+document.querySelectorAll('.tab').forEach(tab => {
+   tab.addEventListener('click', (e) => {
+      document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+      document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+      e.target.classList.add('active');
+      document.getElementById(`panel-${e.target.dataset.tab}`).classList.add('active');
+      if(e.target.dataset.tab === 'leaderboard') renderLeaderboardTable();
+   });
+});
+
+// Init Config
+document.getElementById('apiKey').value = localStorage.getItem('anthropic_api_key') || '';
+document.getElementById('apiKey').addEventListener('change', e => localStorage.setItem('anthropic_api_key', e.target.value));
+document.getElementById('stat-best').innerText = localStorage.getItem('typeracer_best') || 0;
+
+document.getElementById('playerCount').addEventListener('input', (e) => {
+   let count = parseInt(e.target.value) || 1;
+   if(count > 4) { count = 4; e.target.value = 4; }
+   if(count < 1) { count = 1; e.target.value = 1; }
+   let html = '';
+   for(let i=0; i<count; i++) {
+      html += `<input type="text" id="setup-p${i}-name" value="Player ${i+1}" placeholder="Player ${i+1} Name">`;
+   }
+   document.getElementById('player-setup-inputs').innerHTML = html;
+});
+document.getElementById('playerCount').dispatchEvent(new Event('input')); // trigger generation
+
+// Buttons
+document.getElementById('btn-start-setup').addEventListener('click', () => startGame(true));
+document.getElementById('btn-new-race').addEventListener('click', () => startGame(true));
+document.getElementById('btn-restart').addEventListener('click', () => startGame(false));
+
+async function startGame(fetchNew = true) {
+    document.getElementById('setup-view').style.display = 'none';
+    document.getElementById('game-ui').style.display = 'block';
+    document.getElementById('inputs-container').style.display = 'block';
+    document.getElementById('results-container').style.display = 'none';
+    document.getElementById('results-container').innerHTML = '';
+    
+    clearInterval(timerInterval); clearInterval(wpmInterval);
+    startTime = null; gameState = 'READY';
+    document.getElementById('stat-time').innerHTML = '0.0<span class="unit">s</span>';
+    document.getElementById('stat-wpm').innerText = '0';
+    document.getElementById('stat-acc').innerHTML = '100<span class="unit">%</span>';
+    document.getElementById('stat-acc').style.color = 'var(--text)';
+    
+    if(fetchNew) {
+       currentSentence = "";
+       document.getElementById('sentence-box').innerHTML = '<span class="pending" style="animation: pulseCursor 1s infinite alternate; border: none;">Generating sentence via Anthropic...</span>';
+       
+       const key = document.getElementById('apiKey').value;
+       const diff = document.getElementById('difficulty').value;
+       
+       let lengthRule = "Between 60 and 90 characters long (count carefully)";
+       let styleRule = "Simple enough to understand but interesting enough to enjoy reading";
+       if (diff === 'easy') {
+          lengthRule = "Between 30 and 50 characters long (count carefully)";
+          styleRule = "Very simple vocabulary, mostly 1 or 2 syllable words, perfect for an 8-year-old beginner.";
+       } else if (diff === 'hard') {
+          lengthRule = "Between 90 and 130 characters long (count carefully)";
+          styleRule = "Use more complex vocabulary, trickier spelling words, and varied punctuation. Challenging for a 12-year-old fast typist.";
+       }
+
+       try {
+           if(!key) throw new Error("No API key provided, using fallback.");
+           const res = await fetch("https://api.anthropic.com/v1/messages", {
+              method: 'POST',
+              headers: {
+                 'Content-Type': 'application/json',
+                 'x-api-key': key,
+                 'anthropic-version': '2023-06-01',
+                 'anthropic-dangerous-direct-browser-access': 'true'
+              },
+              body: JSON.stringify({
+                 model: "claude-3-5-sonnet-20241022",
+                 max_tokens: 200,
+                 system: `You are the sentence generator for a typing game called TypeRacer played by 10-year-old children. Every time you are called, return ONE single sentence only. No quotes, no numbering, no explanation, just the sentence itself.
+Rules for every sentence:
+
+${lengthRule}
+Fully appropriate for children aged 8–12
+No violence, no scary themes, no romance, no adult references
+${styleRule}
+Use real, correctly spelled English words only
+No abbreviations, no slang, no emojis, no punctuation beyond commas and periods
+
+Topics to draw from (rotate variety, never repeat the same topic twice in a row):
+
+Animals and nature (dogs, cats, butterflies, oceans, forests, weather)
+Space and planets (stars, astronauts, rockets, the moon, galaxies)
+Food and cooking (pizza, ice cream, baking cookies, fruit, vegetables)
+Sports and games (football, swimming, running, basketball, hide and seek)
+Friendship and kindness (helping others, sharing, teamwork, being brave)
+School and learning (books, science, math, art class, the library)
+Seasons and holidays (summer, winter, Christmas, Halloween, birthdays)
+Adventure and exploration (treasure hunts, hiking, camping, maps)
+Fantasy and imagination (dragons, wizards, talking animals, magic)
+Everyday life (morning routines, pets, family, playing outside)
+
+Style:
+
+Vivid and fun — paint a small picture with words
+Use action verbs and descriptive adjectives
+Each sentence should feel like a mini story moment
+Vary sentence structure (don't always start with "The")
+
+Good examples of the kind of sentence to generate:
+
+The little blue dragon blew tiny sparks and sneezed out a rainbow.
+She packed her bag with snacks, a map, and her favorite red notebook.
+Every morning the golden retriever runs three laps around the big oak tree.
+The astronaut floated past Jupiter and waved at a passing comet.
+They built a sandcastle so tall that the seagulls landed on the top.
+
+Bad examples — never generate these kinds of sentences:
+
+Too short: The cat sat on a mat.
+Too hard: The phosphorescent bioluminescence illuminated the abyssal trench.
+Boring: She went to the store and bought some things.
+Inappropriate: anything with fighting, death, fear, or adult themes
+
+Return only the sentence. Nothing else.`,
+                 messages: [{role: "user", content: "Generate a new typing race sentence."}]
+              })
+           });
+           if(!res.ok) throw new Error("API Status: " + res.status);
+           const data = await res.json();
+           if(data.content && data.content[0]) {
+               currentSentence = data.content[0].text.trim().replace(/^"|"$/g, '');
+           } else throw new Error("Malformed response");
+       } catch (err) {
+           console.log("Using fallback sentence. API Note:", err.message);
+           currentSentence = fallbackSentences[Math.floor(Math.random() * fallbackSentences.length)];
+       }
+    }
+
+    setupPlayersUI();
+    renderSentence("", 0); // show initial
+    
+    doCountdown(() => {
+       gameState = 'RACING';
+       players.forEach((p, i) => {
+          const inp = document.getElementById(`p-input-${i}`);
+          inp.disabled = false;
+          inp.style.opacity = '1';
+       });
+       document.getElementById('p-input-0').focus();
+    });
+}
+
+function setupPlayersUI() {
+   const count = parseInt(document.getElementById('playerCount').value) || 1;
+   // we keep old names if we just restart, but since inputs are fresh we read them
+   players = [];
+   for(let i=0; i<count; i++){
+      let nameEl = document.getElementById(`setup-p${i}-name`);
+      players.push({
+         name: nameEl ? nameEl.value : `Player ${i+1}`,
+         color: PLAYER_COLORS[i],
+         inputVal: '',
+         correctChars: 0,
+         totalTyped: 0,
+         wpm: 0,
+         acc: 100,
+         finished: false
+      });
+   }
+   
+   let html = '';
+   players.forEach((p, i) => {
+      html += `
+        <div class="player-row" id="p-row-${i}">
+           <div class="player-info" style="color: ${p.color}">
+              <span>${p.name}</span>
+              <span id="p-wpm-${i}">0 WPM | 100% ACC</span>
+           </div>
+           <div class="progress-bar">
+              <div class="progress-fill" id="p-prog-${i}" style="background: ${p.color}"></div>
+           </div>
+           <input type="text" class="player-input" id="p-input-${i}" autocomplete="off" onpaste="return false" oncontextmenu="return false" 
+               style="border-left: 4px solid ${p.color}; opacity: 0.5;" disabled>
+        </div>
+      `;
+   });
+   document.getElementById('inputs-container').innerHTML = html;
+
+   players.forEach((p, i) => {
+      const inp = document.getElementById(`p-input-${i}`);
+      inp.addEventListener('input', (e) => handleInput(i, e.target.value));
+      inp.addEventListener('focus', () => renderSentence(players[i].inputVal, i));
+      inp.addEventListener('keydown', (e) => {
+         if (e.key !== 'Backspace' && e.key !== 'Tab' && e.key !== 'Enter' && e.key !== 'Shift' && e.key.length === 1) {
+            players[i].totalTyped++;
+         }
+      });
+   });
+}
+
+function renderSentence(typedText, focusIndex) {
+  const box = document.getElementById('sentence-box');
+  const activeColor = focusIndex !== undefined ? players[focusIndex].color : 'var(--accent)';
+  
+  let html = '';
+  for(let i=0; i<currentSentence.length; i++) {
+     const char = currentSentence[i];
+     let cls = 'pending';
+     let inlineStyle = '';
+     if (i === typedText.length) {
+        cls = 'current';
+        inlineStyle = `border-bottom: 2px solid ${activeColor};`;
+     } else if (i < typedText.length) {
+        if (typedText[i] === char) {
+            cls = 'correct';
+            inlineStyle = `color: ${activeColor};`;
+        } else {
+            cls = 'wrong';
+        }
+     }
+     html += `<span class="${cls}" style="${inlineStyle}">${char === ' ' ? '&nbsp;' : char}</span>`;
+  }
+  box.innerHTML = html;
+}
+
+function handleInput(i, val) {
+   if (gameState !== 'RACING') return;
+   const p = players[i];
+   p.inputVal = val;
+   
+   let correct = 0;
+   for(let k=0; k<val.length; k++) {
+      if(val[k] === currentSentence[k]) correct++;
+   }
+   p.correctChars = correct;
+   p.acc = Math.max(0, Math.round((correct / Math.max(1, p.totalTyped)) * 100));
+   
+   renderSentence(val, i);
+   
+   const prog = (correct / currentSentence.length) * 100;
+   document.getElementById(`p-prog-${i}`).style.width = `${prog}%`;
+   
+   if (!startTime) {
+      startTime = Date.now();
+      timerInterval = setInterval(updateTime, 100);
+      wpmInterval = setInterval(updateWPM, 300);
+   }
+   
+   if (val === currentSentence) {
+      document.getElementById(`p-input-${i}`).disabled = true;
+      p.finished = true;
+      endRace(i);
+   }
+}
+
+function updateTime() {
+   const elapsed = (Date.now() - startTime) / 1000;
+   document.getElementById('stat-time').innerHTML = `${elapsed.toFixed(1)}<span class="unit">s</span>`;
+}
+
+function updateWPM() {
+   const elapsedMins = Math.max(0.01, (Date.now() - startTime) / 60000);
+   players.forEach((p, i) => {
+      if(p.finished) return;
+      p.wpm = Math.round((p.correctChars / 5) / elapsedMins);
+      document.getElementById(`p-wpm-${i}`).innerText = `${p.wpm} WPM | ${p.acc}% ACC`;
+      
+      if(i === 0) { 
+         document.getElementById('stat-wpm').innerText = p.wpm;
+         const accEl = document.getElementById('stat-acc');
+         accEl.innerHTML = `${p.acc}<span class="unit">%</span>`;
+         accEl.style.color = p.acc < 80 ? 'var(--error)' : 'var(--text)';
+      }
+   });
+   
+   if(players[0]) {
+      let best = parseInt(localStorage.getItem('typeracer_best') || 0);
+      if(players[0].wpm > best) {
+         best = players[0].wpm;
+         localStorage.setItem('typeracer_best', best);
+         document.getElementById('stat-best').innerText = best;
+      }
+   }
+}
+
+async function doCountdown(callback) {
+  const cd = document.getElementById('countdown-banner');
+  const txt = document.getElementById('countdown-text');
+  cd.classList.add('show');
+  
+  for(let i=3; i>=1; i--) {
+     txt.innerText = i;
+     txt.style.transform = 'scale(0.5)';
+     setTimeout(() => txt.style.transform = 'scale(1)', 50);
+     await new Promise(r => setTimeout(r, 1000));
+  }
+  txt.innerText = "GO!";
+  txt.style.transform = 'scale(0.5)';
+  setTimeout(() => txt.style.transform = 'scale(1.2)', 50);
+  await new Promise(r => setTimeout(r, 1000));
+  
+  cd.classList.remove('show');
+  callback();
+}
+
+function endRace(winnerIndex) {
+   gameState = 'ENDED';
+   clearInterval(timerInterval);
+   clearInterval(wpmInterval);
+   updateWPM(); // final flush
+   
+   players.forEach((p, i) => { document.getElementById(`p-input-${i}`).disabled = true; });
+   
+   // flash stats panel
+   document.querySelector('.stats-grid').classList.add('flash');
+   setTimeout(() => document.querySelector('.stats-grid').classList.remove('flash'), 600);
+
+   const winner = players[winnerIndex];
+   document.getElementById('winner-name').innerText = `🏁 ${winner.name} wins!`;
+   document.getElementById('winner-name').style.color = winner.color;
+   
+   const banner = document.getElementById('winner-banner');
+   banner.classList.add('show');
+   
+   setTimeout(() => {
+     banner.classList.remove('show');
+     showResults();
+   }, 3000);
+}
+
+function showResults() {
+   document.getElementById('inputs-container').style.display = 'none';
+   const rc = document.getElementById('results-container');
+   rc.style.display = 'block';
+
+   let html = `<h3>Race Results</h3>
+   <table style="margin-bottom: 0">
+     <tr><th>Player</th><th>WPM</th><th>Accuracy</th><th>Finished?</th></tr>`;
+   
+   players.forEach(p => {
+      html += `<tr>
+        <td style="color:${p.color}; font-weight:700;">${p.name}</td>
+        <td style="color:var(--accent); font-weight:700;">${p.wpm}</td>
+        <td>${p.acc}%</td>
+        <td>${p.finished ? 'Yes' : 'No'}</td>
+      </tr>`;
+   });
+   html += `</table>`;
+   
+   const lb = JSON.parse(localStorage.getItem('typeracer_leaderboard')) || [];
+   const minWpm = lb.length >= 10 ? lb[lb.length-1].wpm : 0;
+   
+   const qualifiers = players.filter(p => p.finished && p.wpm >= minWpm);
+   if(qualifiers.length > 0) {
+      html += `<div class="save-score-card">
+         <h3>New High Score!</h3>
+         <p style="color:var(--text-muted); font-size:0.9rem; margin-top:-10px;">You qualified for the top 10 leaderboard.</p>
+         ${qualifiers.map((q, i) => `
+            <div class="score-row">
+               <span>Save score for <b>${q.name}</b> (${q.wpm} WPM):</span>
+               <input type="text" id="lb-name-${i}" value="${q.name}">
+               <button onclick="saveToLB(event, ${i}, ${q.wpm}, ${q.acc})" style="padding: 0.5rem 1rem;">Save</button>
+            </div>
+         `).join('')}
+      </div>`;
+   }
+   rc.innerHTML = html;
+}
+
+window.saveToLB = function(e, idx, wpm, acc) {
+   let lb = JSON.parse(localStorage.getItem('typeracer_leaderboard')) || [];
+   const nameInput = document.getElementById(`lb-name-${idx}`).value || 'Unknown';
+   
+   lb.push({
+      name: nameInput,
+      wpm: wpm,
+      accuracy: acc,
+      date: new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })
+   });
+   lb.sort((a,b) => b.wpm - a.wpm);
+   if(lb.length > 10) lb = lb.slice(0, 10);
+   localStorage.setItem('typeracer_leaderboard', JSON.stringify(lb));
+   
+   e.target.innerText = "Saved!";
+   e.target.disabled = true;
+   renderLeaderboardTable();
+};
+
+function renderLeaderboardTable() {
+   const lb = JSON.parse(localStorage.getItem('typeracer_leaderboard')) || [];
+   const tbody = document.getElementById('lb-table-body');
+   if(!tbody) return;
+   
+   if(lb.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="5" style="text-align:center; color:var(--text-muted);">No entries yet!</td></tr>`;
+      return;
+   }
+   
+   let html = '';
+   lb.forEach((entry, i) => {
+      let medal = `${i+1}`;
+      if(i===0) medal = '🥇 1';
+      if(i===1) medal = '🥈 2';
+      if(i===2) medal = '🥉 3';
+      
+      html += `<tr>
+         <td>${medal}</td>
+         <td style="font-weight:700;">${entry.name}</td>
+         <td style="color:var(--accent); font-weight:700;">${entry.wpm}</td>
+         <td>${entry.accuracy}%</td>
+         <td>${entry.date}</td>
+      </tr>`;
+   });
+   tbody.innerHTML = html;
+}
+
+document.getElementById('btn-clear-lb').addEventListener('click', () => {
+   localStorage.removeItem('typeracer_leaderboard');
+   renderLeaderboardTable();
+});
+renderLeaderboardTable();
+
+</script>
+</body>
+</html>
